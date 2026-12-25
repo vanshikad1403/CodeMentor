@@ -1,6 +1,7 @@
-
 import { useState } from "react";
 import "./App.css";
+import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
+import { oneDark } from "react-syntax-highlighter/dist/esm/styles/prism";
 
 function buildFileTree(files) {
   const root = {};
@@ -81,7 +82,32 @@ function FileTree({ tree, onSelect, selectedPath, searchTerm }) {
     </div>
   );
 }
+function getLanguage(language) {
+  const languages = {
+    Python: "python",
+    Java: "java",
+    JavaScript: "javascript",
+    JSX: "jsx",
+    TypeScript: "typescript",
+    TSX: "tsx",
+    "C++": "cpp",
+    C: "c",
+    "C/C++ Header": "cpp",
+    "C++ Header": "cpp",
+    "C#": "csharp",
+    Go: "go",
+    Rust: "rust",
+    PHP: "php",
+    Ruby: "ruby",
+    Swift: "swift",
+    Kotlin: "kotlin",
+    HTML: "html",
+    CSS: "css",
+    SQL: "sql",
+  };
 
+  return languages[language] || "text";
+}
 function App() {
   const [repoUrl, setRepoUrl] = useState("");
   const [repository, setRepository] = useState(null);
@@ -366,9 +392,27 @@ function App() {
                     </div>
 
                     {selectedFile.content !== null ? (
-                      <pre className="code-content">
-                        <code>{selectedFile.content}</code>
-                      </pre>
+                      <SyntaxHighlighter
+  language={getLanguage(selectedFile.language)}
+  style={oneDark}
+  showLineNumbers={true}
+  wrapLongLines={false}
+  customStyle={{
+    margin: 0,
+    padding: "20px",
+    background: "#0e0f16",
+    fontSize: "12px",
+    lineHeight: "1.8",
+    minHeight: "100%",
+  }}
+  lineNumberStyle={{
+    color: "#666879",
+    minWidth: "35px",
+    paddingRight: "15px",
+  }}
+>
+  {selectedFile.content}
+</SyntaxHighlighter>
                     ) : (
                       <div className="empty-code">
                         Source code preview is not available for this file.
