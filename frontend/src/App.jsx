@@ -2,9 +2,91 @@
 import { useState } from "react";
 import "./App.css";
 
+function buildFileTree(files) {
+  const root = {};
+
+  files.forEach((file) => {
+    const parts = file.path.split("/");
+    let current = root;
+
+    parts.forEach((part, index) => {
+      const isFile = index === parts.length - 1;
+
+      if (isFile) {
+        current[part] = {
+          type: "file",
+          path: file.path,
+        };
+      } else {
+        if (!current[part]) {
+          current[part] = {
+            type: "folder",
+            children: {},
+          };
+        }
+
+        current = current[part].children;
+      }
+    });
+  });
+
+  return root;
+}
+
+function FileTree({ tree, onSelect, selectedPath, searchTerm }) {
+  return (
+    <div className="file-tree">
+      {Object.entries(tree)
+        .sort((a, b) => {
+          if (a[1].type !== b[1].type) {
+            return a[1].type === "folder" ? -1 : 1;
+          }
+          return a[0].localeCompare(b[0]);
+        })
+        .map(([name, item]) => {
+          if (item.type === "folder") {
+            return (
+              <details className="tree-folder" open key={name}>
+                <summary>
+                  <span className="tree-icon">DIR</span>
+                  {name}
+                </summary>
+
+                <div className="folder-children">
+                  <FileTree
+                    tree={item.children}
+                    onSelect={onSelect}
+                    selectedPath={selectedPath}
+                    searchTerm={searchTerm}
+                  />
+                </div>
+              </details>
+            );
+          }
+
+          return (
+            <button
+              key={item.path}
+              className={`tree-file ${
+                selectedPath === item.path ? "selected" : ""
+              }`}
+              onClick={() => onSelect(item.path)}
+              title={item.path}
+            >
+              <span className="tree-icon">FILE</span>
+              <span className="tree-file-name">{name}</span>
+            </button>
+          );
+        })}
+    </div>
+  );
+}
+
 function App() {
   const [repoUrl, setRepoUrl] = useState("");
   const [repository, setRepository] = useState(null);
+  const [selectedFile, setSelectedFile] = useState(null);
+  const [searchTerm, setSearchTerm] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -19,6 +101,8 @@ function App() {
     setLoading(true);
     setError("");
     setRepository(null);
+    setSelectedFile(null);
+    setSearchTerm("");
 
     try {
       const response = await fetch("http://127.0.0.1:8000/github/load", {
@@ -36,6 +120,10 @@ function App() {
       }
 
       setRepository(data);
+
+      if (data.source_files?.length > 0) {
+        setSelectedFile(data.source_files[0]);
+      }
     } catch (err) {
       setError(
         err.message === "Failed to fetch"
@@ -46,6 +134,27 @@ function App() {
       setLoading(false);
     }
   }
+
+  function handleFileSelect(path) {
+    const file = repository.source_files?.find(
+      (item) => item.path === path
+    );
+
+    setSelectedFile(file || {
+      path,
+      name: path.split("/").pop(),
+      language: "Unsupported",
+      content: null,
+    });
+  }
+
+  const visibleFiles = repository
+    ? repository.files.filter((file) =>
+        file.path.toLowerCase().includes(searchTerm.toLowerCase())
+      )
+    : [];
+
+  const fileTree = buildFileTree(visibleFiles);
 
   return (
     <div className="app-container">
@@ -61,27 +170,22 @@ function App() {
         <div className="sidebar-label">WORKSPACE</div>
 
         <div className="nav-item active">
-          <span>⌂</span> Dashboard
+          <span>DB</span> Dashboard
         </div>
-
         <div className="nav-item">
-          <span>◈</span> Repositories
+          <span>RE</span> Repositories
         </div>
-
         <div className="nav-item">
-          <span>⌘</span> AI Code Chat
+          <span>AI</span> AI Code Chat
         </div>
-
         <div className="nav-item">
-          <span>⚡</span> Debugger
+          <span>DB</span> Debugger
         </div>
-
         <div className="nav-item">
-          <span>◉</span> Code Review
+          <span>CR</span> Code Review
         </div>
-
         <div className="nav-item">
-          <span>▤</span> Viva Mode
+          <span>VM</span> Viva Mode
         </div>
 
         <div className="sidebar-bottom">
@@ -108,7 +212,9 @@ function App() {
         <section className="welcome-section">
           <div>
             <span className="eyebrow">YOUR AI DEVELOPMENT WORKSPACE</span>
-            <h1>Understand your code.<br />
+            <h1>
+              Understand your code.
+              <br />
               <span>Build with intelligence.</span>
             </h1>
             <p>
@@ -132,7 +238,7 @@ function App() {
           <form onSubmit={handleImport}>
             <label htmlFor="repo-url">GitHub Repository URL</label>
             <div className="input-group">
-              <span className="input-icon">↗</span>
+              <span className="input-icon">URL</span>
               <input
                 id="repo-url"
                 type="url"
@@ -141,7 +247,7 @@ function App() {
                 onChange={(event) => setRepoUrl(event.target.value)}
               />
               <button type="submit" disabled={loading}>
-                {loading ? "Importing..." : "Import Repository →"}
+                {loading ? "Importing..." : "Import Repository"}
               </button>
             </div>
           </form>
@@ -150,14 +256,14 @@ function App() {
 
           {loading && (
             <div className="loading-message">
-              Connecting to GitHub and fetching repository information...
+              Connecting to GitHub and extracting repository source code...
             </div>
           )}
 
           {repository && (
             <div className="repository-result">
               <div className="result-heading">
-                <div className="result-icon">✓</div>
+                <div className="result-icon">OK</div>
                 <div>
                   <h3>{repository.full_name}</h3>
                   <span>Repository imported successfully</span>
@@ -179,6 +285,14 @@ function App() {
                   <span>Default branch</span>
                   <strong>{repository.default_branch}</strong>
                 </div>
+                <div>
+                  <span>Total files</span>
+                  <strong>{repository.total_files}</strong>
+                </div>
+                <div>
+                  <span>Source files</span>
+                  <strong>{repository.total_source_files}</strong>
+                </div>
               </div>
 
               <a
@@ -187,11 +301,92 @@ function App() {
                 target="_blank"
                 rel="noreferrer"
               >
-                View on GitHub ↗
+                View repository on GitHub
               </a>
             </div>
           )}
         </section>
+
+        {repository && (
+          <section className="explorer-section">
+            <div className="section-title">
+              <div>
+                <span className="eyebrow">SOURCE CODE</span>
+                <h2>Repository Explorer</h2>
+              </div>
+              <span className="file-count">
+                {repository.total_source_files} source files
+              </span>
+            </div>
+
+            <div className="explorer-layout">
+              <div className="explorer-sidebar">
+                <div className="explorer-sidebar-heading">
+                  <strong>EXPLORER</strong>
+                  <span>{repository.name}</span>
+                </div>
+
+                <input
+                  className="file-search"
+                  type="text"
+                  placeholder="Search files..."
+                  value={searchTerm}
+                  onChange={(event) => setSearchTerm(event.target.value)}
+                />
+
+                {visibleFiles.length > 0 ? (
+                  <FileTree
+                    tree={fileTree}
+                    onSelect={handleFileSelect}
+                    selectedPath={selectedFile?.path}
+                    searchTerm={searchTerm}
+                  />
+                ) : (
+                  <p className="empty-files">No matching files found.</p>
+                )}
+              </div>
+
+              <div className="code-panel">
+                {selectedFile ? (
+                  <>
+                    <div className="code-toolbar">
+                      <div>
+                        <strong>{selectedFile.name}</strong>
+                        <span>{selectedFile.language}</span>
+                      </div>
+                      <span className="code-status">
+                        {selectedFile.content !== null
+                          ? "Source loaded"
+                          : "Preview unavailable"}
+                      </span>
+                    </div>
+
+                    <div className="code-file-path">
+                      {selectedFile.path}
+                    </div>
+
+                    {selectedFile.content !== null ? (
+                      <pre className="code-content">
+                        <code>{selectedFile.content}</code>
+                      </pre>
+                    ) : (
+                      <div className="empty-code">
+                        Source code preview is not available for this file.
+                        <br />
+                        This file may not be in the supported source-code
+                        extensions.
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <div className="empty-code">
+                    Select a file from the explorer to view its source code.
+                  </div>
+                )}
+              </div>
+            </div>
+          </section>
+        )}
 
         <section className="features-section">
           <div className="section-title">
@@ -204,28 +399,28 @@ function App() {
 
           <div className="feature-grid">
             <div className="feature-card">
-              <div className="feature-icon purple">⌘</div>
+              <div className="feature-icon purple">AI</div>
               <h3>AI Code Chat</h3>
               <p>Ask questions and understand your repository with AI.</p>
               <span>Coming next</span>
             </div>
 
             <div className="feature-card">
-              <div className="feature-icon blue">⚡</div>
+              <div className="feature-icon blue">DB</div>
               <h3>Smart Debugger</h3>
               <p>Analyze code errors and understand possible fixes.</p>
               <span>Coming soon</span>
             </div>
 
             <div className="feature-card">
-              <div className="feature-icon green">◈</div>
+              <div className="feature-icon green">CR</div>
               <h3>Code Review</h3>
               <p>Identify code quality issues and improvement areas.</p>
               <span>Coming soon</span>
             </div>
 
             <div className="feature-card">
-              <div className="feature-icon orange">▤</div>
+              <div className="feature-icon orange">VM</div>
               <h3>Viva Mode</h3>
               <p>Prepare project questions based on repository code.</p>
               <span>Coming soon</span>
