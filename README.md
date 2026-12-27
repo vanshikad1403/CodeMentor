@@ -69,7 +69,7 @@ Users will be able to ask questions about their projects, understand complex fun
 | Repository Integration | GitHub API |
 | Code Parsing | Tree-sitter (planned) |
 
-## 🧠 How It Works
+##  How It Works
 
 CodeMentor LLM is designed around a repository-aware RAG pipeline.
 
@@ -109,7 +109,7 @@ CodeMentor-LLM/
 
 *The structure will evolve as development progresses.*
 
-## 🚀 Getting Started
+##  Getting Started
 
 ### Prerequisites
 
